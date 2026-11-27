@@ -61,11 +61,11 @@
 </head>
 <body class="text-slate-800 antialiased min-h-screen pb-16">
 
-    <!-- Alerta de Permissão do Firebase (Exibido apenas se as Regras estiverem bloqueadas com 401/403) -->
+    <!-- Alerta de Permissão do Cloud Firestore -->
     <div id="firebase-permission-alert" class="hidden bg-amber-500 text-slate-950 px-4 py-3 shadow-md">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs sm:text-sm">
             <div>
-                <strong>⚠️ Atenção nas Regras do seu Firebase (orcamento-natal):</strong> O banco recusou a gravação por permissão. No console do Firebase, clique na aba <strong>"Regras"</strong> (ao lado de Dados), altere <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">".read": true, ".write": true</code> e clique em <strong>Publicar</strong>.
+                <strong>⚠️ Atenção nas Regras do Cloud Firestore (orcamento-natal):</strong> O banco recusou a leitura/gravação por permissão. No console do Firebase, abra <strong>Firestore Database → Regras</strong>, libere as coleções <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">orcamento</code> e <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">orcamento_itens</code> e clique em <strong>Publicar</strong>.
             </div>
             <button type="button" onclick="window.abrirModalBanco()" class="bg-slate-900 text-white font-semibold px-3 py-1.5 rounded-lg shrink-0 hover:bg-slate-800 transition cursor-pointer">
                 Ver Como Fazer
@@ -89,14 +89,14 @@
 
             <!-- Botões de Ação e Status do Banco -->
             <div class="flex items-center gap-2 flex-wrap">
-                <!-- Status Firebase -->
-                <button type="button" onclick="window.abrirModalBanco()" class="text-xs bg-white/10 hover:bg-white/20 text-white font-semibold px-3 py-2 rounded-xl border border-white/15 transition flex items-center gap-2 cursor-pointer" title="Configurações do Banco de Dados Firebase">
-                    <span id="cloud-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span id="cloud-status-text">Conectado: orcamento-natal</span>
+                <!-- Status Cloud Firestore -->
+                <button type="button" onclick="window.abrirModalBanco()" class="text-xs bg-white/10 hover:bg-white/20 text-white font-semibold px-3 py-2 rounded-xl border border-white/15 transition flex items-center gap-2 cursor-pointer" title="Configurações do Cloud Firestore">
+                    <span id="cloud-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                    <span id="cloud-status-text">Configurar Firestore</span>
                 </button>
 
                 <!-- Botão Sincronizar Agora -->
-                <button type="button" onclick="window.sincronizarAgora()" class="text-xs bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 font-semibold px-3 py-2 rounded-xl border border-indigo-400/30 transition flex items-center gap-1.5 cursor-pointer" title="Buscar dados atualizados do Firebase">
+                <button type="button" onclick="window.sincronizarAgora()" class="text-xs bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 font-semibold px-3 py-2 rounded-xl border border-indigo-400/30 transition flex items-center gap-1.5 cursor-pointer" title="Reconectar e sincronizar com o Cloud Firestore">
                     <span id="sync-icon">🔄</span>
                     <span class="hidden sm:inline">Sincronizar</span>
                 </button>
@@ -114,7 +114,7 @@
 
         <!-- 1. Três Cards Principais no Topo -->
         <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            
+
             <!-- Card 1: Orçamento Geral -->
             <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/90 flex flex-col justify-between">
                 <div class="flex items-start justify-between">
@@ -232,7 +232,7 @@
     <!-- Notificação Flutuante (Toast) -->
     <div id="toast-feedback" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-xl border border-white/10 items-center gap-2 transition-all">
         <span id="toast-icon">✅</span>
-        <span id="toast-text">Salvo no Firebase!</span>
+        <span id="toast-text">Salvo no Firestore!</span>
     </div>
 
     <!-- Modal 1: Ajustar Orçamento Geral e Metas Individuais -->
@@ -256,62 +256,124 @@
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                     <button type="button" onclick="window.fecharModalMetas()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancelar</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs cursor-pointer">Salvar no Firebase</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs cursor-pointer">Salvar Metas</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Modal 2: Status e Configuração do Banco Firebase -->
-    <div id="modal-banco" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+    <!-- Modal 2: Status e Configuração do Cloud Firestore -->
+    <div id="modal-banco" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-auto max-h-[92vh] overflow-y-auto custom-scroll">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 class="text-base font-extrabold text-slate-800">🔥 Banco de Dados Firebase Realtime</h3>
+                <h3 class="text-base font-extrabold text-slate-800">🔥 Banco de Dados Cloud Firestore</h3>
                 <button type="button" onclick="window.fecharModalBanco()" class="text-slate-400 hover:text-slate-600 font-bold text-lg px-2 cursor-pointer">✕</button>
             </div>
 
             <div class="mt-4 space-y-4 text-xs text-slate-600">
-                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
-                    <p class="font-bold mb-1">✅ Conectado ao seu projeto Firebase:</p>
-                    <code class="block bg-white/90 border border-emerald-200 px-2.5 py-1.5 rounded-lg font-mono text-[11px] break-all">https://orcamento-natal-default-rtdb.firebaseio.com/orcamento_fim_ano.json</code>
+                <div id="modal-banco-status-box" class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950">
+                    <p class="font-bold mb-1">ℹ️ Persistência offline + tempo real via Cloud Firestore</p>
+                    <p>Cada peça adicionada, marcada como comprada ou removida é salva como um documento individual na coleção <code class="bg-white/80 px-1 py-0.5 rounded font-mono">orcamento_itens</code>, evitando perda de dados por sobrescrita simultânea.</p>
                 </div>
 
+                <!-- Colagem rápida do snippet firebaseConfig -->
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">URL do Banco de Dados (Firebase Realtime Database):</label>
-                    <input type="url" id="input-cloud-url" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <label class="block font-bold text-slate-700 mb-1">Colar snippet <code class="font-mono text-indigo-700">firebaseConfig</code> do Console Firebase (opcional):</label>
+                    <textarea id="input-firebase-snippet" rows="3" placeholder='Cole aqui o bloco const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "orcamento-natal", appId: "..." };' oninput="window.preencherSnippetFirestore()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-[11px] rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <!-- Campos individuais -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Project ID:</label>
+                        <input type="text" id="input-firestore-project-id" placeholder="orcamento-natal" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">API Key:</label>
+                        <input type="text" id="input-firestore-api-key" placeholder="AIzaSy..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Auth Domain:</label>
+                        <input type="text" id="input-firestore-auth-domain" placeholder="orcamento-natal.firebaseapp.com" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">App ID (opcional):</label>
+                        <input type="text" id="input-firestore-app-id" placeholder="1:...:web:..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
                 </div>
 
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-                    <p class="font-bold text-slate-700">📌 Importante — Aba "Regras" no seu Firebase:</p>
-                    <p>Para que o seu link do GitHub Pages consiga ler e gravar sem bloqueio, na aba <strong>Regras</strong> do seu Realtime Database deixe assim:</p>
-                    <pre class="bg-slate-900 text-emerald-400 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">{
-  "rules": {
-    ".read": true,
-    ".write": true
+                    <p class="font-bold text-slate-700">📌 Regras recomendadas no Cloud Firestore (aba "Regras"):</p>
+                    <p>No console do Firebase, ative o <strong>Cloud Firestore</strong> no projeto <code class="font-mono font-bold">orcamento-natal</code> e publique estas regras:</p>
+                    <pre class="bg-slate-900 text-emerald-400 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /orcamento/{docId} {
+      allow read, write: if true;
+    }
+    match /orcamento_itens/{itemId} {
+      allow read, write: if true;
+    }
   }
 }</pre>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" onclick="window.restaurarPadraoFirebase()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">
-                        Zerar / Resetar Orçamento
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="window.restaurarPadrao()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">
+                            Zerar Orçamento
+                        </button>
+                        <button type="button" onclick="window.exportarBackupJson()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer">
+                            📥 Exportar Backup (JSON)
+                        </button>
+                    </div>
                     <div class="flex gap-2">
                         <button type="button" onclick="window.fecharModalBanco()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">Fechar</button>
-                        <button type="button" onclick="window.salvarConfigBanco()" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Salvar e Testar</button>
+                        <button type="button" onclick="window.salvarConfigBanco()" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Salvar e Conectar</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <script>
+    <script type="module">
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            initializeFirestore,
+            getFirestore,
+            persistentLocalCache,
+            persistentMultipleTabManager,
+            doc,
+            collection,
+            setDoc,
+            deleteDoc,
+            onSnapshot,
+            getDocs,
+            writeBatch,
+            serverTimestamp,
+            query,
+            orderBy
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
         // ============================================================================
-        // CONFIGURAÇÃO OFICIAL DO SEU FIREBASE REALTIME DATABASE
+        // CONFIGURAÇÃO DO CLOUD FIRESTORE
+        // Dica: Para não precisar configurar em cada celular/navegador, você pode
+        // preencher sua apiKey e appId diretamente abaixo e publicar no GitHub.
         // ============================================================================
-        const DEFAULT_FIREBASE_URL = "https://orcamento-natal-default-rtdb.firebaseio.com/orcamento_fim_ano.json";
-        const LOCAL_STORAGE_KEY = "orcamento_natal_dados_v2";
-        const CUSTOM_URL_KEY = "orcamento_natal_custom_url_v2";
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "orcamento-natal.firebaseapp.com",
+            projectId: "orcamento-natal",
+            appId: ""
+        };
+
+        const LOCAL_STORAGE_KEY = "orcamento_natal_dados_v3";
+        const LEGACY_LOCAL_STORAGE_KEY = "orcamento_natal_dados_v2";
+        const FIRESTORE_CONFIG_KEY = "orcamento_natal_firestore_config_v1";
+
+        const COL_ORCAMENTO = "orcamento";
+        const DOC_CONFIG = "config";
+        const COL_ITENS = "orcamento_itens";
 
         // Estrutura Padrão Inicial (Orçamento R$ 2.000,00 dividido entre as 4 áreas)
         function criarEstadoInicial() {
@@ -329,10 +391,14 @@
         }
 
         let state = criarEstadoInicial();
-        let isSaving = false;
+        let db = null;
+        let unsubscribeConfig = null;
+        let unsubscribeItens = null;
+        let isSeeding = false;
+        let activeConfig = null;
 
         // ============================================================================
-        // FUNÇÕES UTILITÁRIAS DE FORMATAÇÃO E CONVERSÃO
+        // FUNÇÕES UTILITÁRIAS DE FORMATAÇÃO, CONVERSÃO E CACHE LOCAL
         // ============================================================================
         function formatarMoeda(valor) {
             const numero = Number(valor) || 0;
@@ -370,46 +436,48 @@
             }, 2600);
         }
 
-        // Garante que sempre use o seu Firebase oficial
-        function obterUrlFirebase() {
-            let url = (localStorage.getItem(CUSTOM_URL_KEY) || DEFAULT_FIREBASE_URL).trim();
-            if (!url) url = DEFAULT_FIREBASE_URL;
-            if (url.includes('firebaseio.com') && !url.endsWith('.json')) {
-                url = url.replace(/\/+$/, '') + '/orcamento_fim_ano.json';
+        function normalizarCategorias(categoriasEntrada) {
+            const base = criarEstadoInicial().categorias;
+            if (!Array.isArray(categoriasEntrada) || categoriasEntrada.length === 0) {
+                return base;
             }
-            return url;
+            return categoriasEntrada.map(c => ({
+                id: String(c.id || 'outros'),
+                nome: String(c.nome || 'Categoria'),
+                emoji: String(c.emoji || '🛍️'),
+                cor: String(c.cor || 'indigo'),
+                meta: Number(c.meta) || 0
+            }));
         }
 
-        // Normaliza os dados vindos do Firebase (pois o Firebase omite arrays vazios [])
+        function normalizarItem(item, fallbackOrder = 0) {
+            const createdAt = Number(item.createdAt) || (Date.now() + fallbackOrder);
+            return {
+                id: String(item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
+                descricao: String(item.descricao || 'Peça de Vestuário'),
+                valor: Number(item.valor) || 0,
+                categoriaId: String(item.categoriaId || 'outros'),
+                comprado: Boolean(item.comprado),
+                createdAt,
+                updatedAt: Number(item.updatedAt) || createdAt
+            };
+        }
+
         function normalizarEstado(dados) {
             const base = criarEstadoInicial();
             if (!dados || typeof dados !== 'object') return base;
 
             const orcamentoGeral = Number(dados.orcamentoGeral) > 0 ? Number(dados.orcamentoGeral) : 2000;
-            const categorias = Array.isArray(dados.categorias) && dados.categorias.length > 0
-                ? dados.categorias.map(c => ({
-                    id: c.id,
-                    nome: c.nome,
-                    emoji: c.emoji || '🛍️',
-                    cor: c.cor || 'indigo',
-                    meta: Number(c.meta) || 0
-                }))
-                : base.categorias;
+            const categorias = normalizarCategorias(dados.categorias);
 
-            let itens = [];
+            let itensBrutos = [];
             if (Array.isArray(dados.itens)) {
-                itens = dados.itens.filter(Boolean);
+                itensBrutos = dados.itens.filter(Boolean);
             } else if (dados.itens && typeof dados.itens === 'object') {
-                itens = Object.values(dados.itens).filter(Boolean);
+                itensBrutos = Object.values(dados.itens).filter(Boolean);
             }
 
-            itens = itens.map(item => ({
-                id: String(item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
-                descricao: String(item.descricao || 'Peça de Vestuário'),
-                valor: Number(item.valor) || 0,
-                categoriaId: String(item.categoriaId || 'outros'),
-                comprado: Boolean(item.comprado)
-            }));
+            const itens = itensBrutos.map((item, idx) => normalizarItem(item, idx));
 
             return {
                 orcamentoGeral,
@@ -419,6 +487,55 @@
             };
         }
 
+        function salvarCacheLocal() {
+            state.updatedAt = Date.now();
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn('Falha ao salvar cache local:', e);
+            }
+        }
+
+        function carregarCacheLocal() {
+            try {
+                const salvoV3 = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (salvoV3) {
+                    return normalizarEstado(JSON.parse(salvoV3));
+                }
+                const salvoLegado = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+                if (salvoLegado) {
+                    const migrado = normalizarEstado(JSON.parse(salvoLegado));
+                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(migrado));
+                    return migrado;
+                }
+            } catch (e) {
+                console.warn('Erro ao ler cache local:', e);
+            }
+            return criarEstadoInicial();
+        }
+
+        // ============================================================================
+        // CONFIGURAÇÃO E INDICADOR DE CONEXÃO DO CLOUD FIRESTORE
+        // ============================================================================
+        function obterConfigFirestore() {
+            let saved = {};
+            try {
+                const raw = localStorage.getItem(FIRESTORE_CONFIG_KEY);
+                if (raw) saved = JSON.parse(raw) || {};
+            } catch (e) {}
+
+            return {
+                apiKey: String(saved.apiKey || DEFAULT_FIREBASE_CONFIG.apiKey || '').trim(),
+                authDomain: String(saved.authDomain || DEFAULT_FIREBASE_CONFIG.authDomain || '').trim(),
+                projectId: String(saved.projectId || DEFAULT_FIREBASE_CONFIG.projectId || '').trim(),
+                appId: String(saved.appId || DEFAULT_FIREBASE_CONFIG.appId || '').trim()
+            };
+        }
+
+        function configEstaPronta(cfg) {
+            return Boolean(cfg && cfg.apiKey && cfg.projectId);
+        }
+
         function atualizarIndicadorConexao(status, detalhe = '') {
             const dot = document.getElementById('cloud-dot');
             const text = document.getElementById('cloud-status-text');
@@ -426,107 +543,188 @@
 
             if (status === 'online') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-                text.textContent = 'Firebase: orcamento-natal';
+                text.textContent = detalhe || `Firestore: ${activeConfig?.projectId || 'orcamento-natal'}`;
                 alertBox.classList.add('hidden');
             } else if (status === 'syncing') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-300 animate-ping';
-                text.textContent = 'Salvando no Firebase...';
+                text.textContent = detalhe || 'Sincronizando Firestore...';
+            } else if (status === 'needs_config') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                text.textContent = 'Configurar Firestore (Local)';
+                alertBox.classList.add('hidden');
             } else if (status === 'permission_error') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-                text.textContent = 'Firebase: Liberar Regras';
+                text.textContent = 'Firestore: Liberar Regras';
                 alertBox.classList.remove('hidden');
             } else {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
-                text.textContent = detalhe || 'Modo Offline (Local)';
+                text.textContent = detalhe || 'Offline (Cache Local)';
             }
         }
 
-        // ============================================================================
-        // COMUNICAÇÃO COM O BANCO DE DADOS FIREBASE REALTIME DATABASE
-        // ============================================================================
-        async function salvarDadosNoFirebase(mostrarFeedback = true) {
-            state.updatedAt = Date.now();
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-            renderizarTudo();
-
-            const url = obterUrlFirebase();
-            isSaving = true;
-            atualizarIndicadorConexao('syncing');
-
-            try {
-                const response = await fetch(url, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(state)
-                });
-
-                if (response.ok) {
-                    atualizarIndicadorConexao('online');
-                    if (mostrarFeedback) mostrarToast('Salvo no Firebase!', '☁️');
-                } else if (response.status === 401 || response.status === 403) {
-                    atualizarIndicadorConexao('permission_error');
-                    mostrarToast('Salvo localmente (libere as Regras do Firebase)', '⚠️');
-                } else {
-                    atualizarIndicadorConexao('offline', 'Erro HTTP ' + response.status);
-                }
-            } catch (erro) {
-                atualizarIndicadorConexao('offline', 'Sem internet (Salvo Local)');
-            } finally {
-                isSaving = false;
+        function tratarErroFirestore(erro, contexto = 'operação') {
+            console.error(`Erro no Firestore (${contexto}):`, erro);
+            const code = erro?.code || '';
+            if (code === 'permission-denied' || String(erro?.message || '').includes('permission')) {
+                atualizarIndicadorConexao('permission_error');
+                mostrarToast('Permissão negada no Firestore. Verifique as Regras.', '⚠️');
+            } else if (code === 'unavailable' || !navigator.onLine) {
+                atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
+                mostrarToast('Offline — salvo no cache local para sincronizar depois.', '📡');
+            } else {
+                atualizarIndicadorConexao('offline', 'Erro no Firestore (Local)');
+                mostrarToast('Salvo localmente. Verifique a configuração do Firestore.', '⚠️');
             }
         }
 
-        async function carregarDoFirebase(silencioso = false) {
-            if (isSaving) return;
-            const url = obterUrlFirebase();
-
-            if (!silencioso) {
-                atualizarIndicadorConexao('syncing');
+        async function limparConexaoAtual() {
+            if (unsubscribeConfig) {
+                unsubscribeConfig();
+                unsubscribeConfig = null;
             }
+            if (unsubscribeItens) {
+                unsubscribeItens();
+                unsubscribeItens = null;
+            }
+            db = null;
+            const apps = getApps();
+            for (const app of apps) {
+                try {
+                    await deleteApp(app);
+                } catch (e) {}
+            }
+        }
 
+        async function inicializarSeedFirestore(firestoreDb) {
+            if (isSeeding) return;
+            isSeeding = true;
             try {
-                const response = await fetch(url + '?t=' + Date.now(), {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' }
+                const batch = writeBatch(firestoreDb);
+                batch.set(doc(firestoreDb, COL_ORCAMENTO, DOC_CONFIG), {
+                    orcamentoGeral: Number(state.orcamentoGeral) || 2000,
+                    categorias: state.categorias,
+                    updatedAt: serverTimestamp()
                 });
 
-                if (response.status === 401 || response.status === 403) {
-                    atualizarIndicadorConexao('permission_error');
-                    return;
-                }
-
-                if (!response.ok) {
-                    atualizarIndicadorConexao('offline');
-                    return;
-                }
-
-                const dadosRemotos = await response.json();
-
-                // Se o banco no Firebase estiver "null" (vazio), inicializa automaticamente!
-                if (dadosRemotos === null) {
-                    const cacheLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
-                    if (cacheLocal) {
-                        try {
-                            state = normalizarEstado(JSON.parse(cacheLocal));
-                        } catch (e) {
-                            state = criarEstadoInicial();
-                        }
-                    } else {
-                        state = criarEstadoInicial();
+                const baseTs = Date.now();
+                state.itens.forEach((item, idx) => {
+                    const normalizado = normalizarItem(item, idx);
+                    if (!item.createdAt) {
+                        normalizado.createdAt = baseTs + idx;
                     }
-                    await salvarDadosNoFirebase(false);
-                    mostrarToast('Banco Firebase inicializado com sucesso!', '🎉');
-                    return;
+                    batch.set(doc(firestoreDb, COL_ITENS, normalizado.id), {
+                        id: normalizado.id,
+                        descricao: normalizado.descricao,
+                        valor: normalizado.valor,
+                        categoriaId: normalizado.categoriaId,
+                        comprado: normalizado.comprado,
+                        createdAt: normalizado.createdAt,
+                        updatedAt: normalizado.updatedAt
+                    });
+                });
+
+                await batch.commit();
+                mostrarToast('Cloud Firestore inicializado com sucesso!', '🎉');
+            } catch (erro) {
+                tratarErroFirestore(erro, 'seed inicial');
+            } finally {
+                isSeeding = false;
+            }
+        }
+
+        async function conectarFirestore(mostrarToastConexao = false) {
+            await limparConexaoAtual();
+            const cfg = obterConfigFirestore();
+            activeConfig = cfg;
+
+            if (!configEstaPronta(cfg)) {
+                atualizarIndicadorConexao('needs_config');
+                if (mostrarToastConexao) {
+                    mostrarToast('Informe a API Key do Cloud Firestore para sincronizar na nuvem.', '⚙️');
+                }
+                return false;
+            }
+
+            atualizarIndicadorConexao('syncing', 'Conectando ao Firestore...');
+
+            try {
+                const firebaseConfig = {
+                    apiKey: cfg.apiKey,
+                    projectId: cfg.projectId
+                };
+                if (cfg.authDomain) firebaseConfig.authDomain = cfg.authDomain;
+                if (cfg.appId) firebaseConfig.appId = cfg.appId;
+
+                const app = initializeApp(firebaseConfig);
+                try {
+                    db = initializeFirestore(app, {
+                        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+                    });
+                } catch (cacheErr) {
+                    console.warn('Fallback para getFirestore sem cache persistente multi-abas:', cacheErr);
+                    db = getFirestore(app);
                 }
 
-                // Se já existem dados no Firebase, atualiza a tela
-                state = normalizarEstado(dadosRemotos);
-                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-                renderizarTudo();
-                atualizarIndicadorConexao('online');
-                if (!silencioso) mostrarToast('Sincronizado com o Firebase!', '🔄');
+                // 1. Listener em tempo real para Orçamento Geral e Metas (orcamento/config)
+                const configRef = doc(db, COL_ORCAMENTO, DOC_CONFIG);
+                unsubscribeConfig = onSnapshot(
+                    configRef,
+                    async (snap) => {
+                        if (!snap.exists()) {
+                            if (!snap.metadata.fromCache) {
+                                await inicializarSeedFirestore(db);
+                            }
+                            return;
+                        }
+
+                        const data = snap.data() || {};
+                        state.orcamentoGeral = Number(data.orcamentoGeral) > 0 ? Number(data.orcamentoGeral) : 2000;
+                        state.categorias = normalizarCategorias(data.categorias);
+                        salvarCacheLocal();
+                        renderizarTudo();
+
+                        if (snap.metadata.fromCache && !navigator.onLine) {
+                            atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
+                        } else {
+                            atualizarIndicadorConexao('online');
+                        }
+                    },
+                    (erro) => tratarErroFirestore(erro, 'config')
+                );
+
+                // 2. Listener em tempo real para Itens individuais (orcamento_itens)
+                const itensQuery = query(collection(db, COL_ITENS), orderBy('createdAt', 'asc'));
+                unsubscribeItens = onSnapshot(
+                    itensQuery,
+                    (snapshot) => {
+                        const novosItens = [];
+                        snapshot.forEach((docSnap) => {
+                            novosItens.push(normalizarItem({ id: docSnap.id, ...docSnap.data() }));
+                        });
+
+                        // Evita apagar cache local antes do seed inicial concluir
+                        if (!isSeeding) {
+                            state.itens = novosItens;
+                            salvarCacheLocal();
+                            renderizarTudo();
+                        }
+
+                        if (snapshot.metadata.fromCache && !navigator.onLine) {
+                            atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
+                        } else {
+                            atualizarIndicadorConexao('online');
+                        }
+                    },
+                    (erro) => tratarErroFirestore(erro, 'itens')
+                );
+
+                if (mostrarToastConexao) {
+                    mostrarToast(`Conectado ao Cloud Firestore (${cfg.projectId})!`, '☁️');
+                }
+                return true;
             } catch (erro) {
-                atualizarIndicadorConexao('offline');
+                tratarErroFirestore(erro, 'inicialização');
+                return false;
             }
         }
 
@@ -626,7 +824,7 @@
                     : itensPessoa.map(item => `
                         <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border transition-all ${item.comprado ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white hover:bg-slate-50 border-slate-200/80'}">
                             <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none" title="Marque para dar o OK quando comprar">
-                                <input type="checkbox" class="check-compra" ${item.comprado ? 'checked' : ''} onchange="window.alternarCompra('${item.id}')">
+                                <input type="checkbox" class="check-compra" ${item.comprado ? 'checked' : ''} onchange="window.alternarCompra('${escaparHtml(item.id)}')">
                                 <span class="text-xs sm:text-sm font-semibold truncate ${item.comprado ? 'line-through text-slate-400' : 'text-slate-700'}">
                                     ${escaparHtml(item.descricao)}
                                 </span>
@@ -636,7 +834,7 @@
                                 <span class="text-xs sm:text-sm font-extrabold ${item.comprado ? 'line-through text-emerald-700/70' : 'text-slate-800'}">
                                     ${formatarMoeda(item.valor)}
                                 </span>
-                                <button type="button" onclick="window.excluirItem('${item.id}')" title="Remover item" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-1 rounded-lg transition cursor-pointer">
+                                <button type="button" onclick="window.excluirItem('${escaparHtml(item.id)}')" title="Remover item" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-1 rounded-lg transition cursor-pointer">
                                     🗑️
                                 </button>
                             </div>
@@ -702,6 +900,30 @@
         }
 
         // ============================================================================
+        // PERSISTÊNCIA ATÔMICA POR DOCUMENTO NO CLOUD FIRESTORE
+        // ============================================================================
+        async function salvarItemNoBanco(item) {
+            state.itens.push(item);
+            salvarCacheLocal();
+            renderizarTudo();
+
+            if (!db) {
+                mostrarToast('Item salvo localmente (configure o Firestore para nuvem).', '💾');
+                return;
+            }
+
+            try {
+                await setDoc(doc(db, COL_ITENS, item.id), {
+                    ...item,
+                    serverUpdatedAt: serverTimestamp()
+                });
+                mostrarToast('Item salvo no Firestore!', '☁️');
+            } catch (erro) {
+                tratarErroFirestore(erro, 'adicionar item');
+            }
+        }
+
+        // ============================================================================
         // AÇÕES DO USUÁRIO (ESCOPO GLOBAL WINDOW.*)
         // ============================================================================
         window.preencherChip = function(texto) {
@@ -725,18 +947,21 @@
                 return;
             }
 
-            state.itens.push({
-                id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            const agora = Date.now();
+            const novoItem = {
+                id: 'item_' + agora + '_' + Math.random().toString(36).slice(2, 6),
                 descricao,
                 valor,
                 categoriaId,
-                comprado: false
-            });
+                comprado: false,
+                createdAt: agora,
+                updatedAt: agora
+            };
 
             descInput.value = '';
             valInput.value = '';
             descInput.focus();
-            salvarDadosNoFirebase(true);
+            salvarItemNoBanco(novoItem);
         };
 
         window.adicionarItemRapidoCard = function(event, categoriaId) {
@@ -752,38 +977,68 @@
                 return;
             }
 
-            state.itens.push({
-                id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            const agora = Date.now();
+            const novoItem = {
+                id: 'item_' + agora + '_' + Math.random().toString(36).slice(2, 6),
                 descricao,
                 valor,
                 categoriaId,
-                comprado: false
-            });
+                comprado: false,
+                createdAt: agora,
+                updatedAt: agora
+            };
 
             descInput.value = '';
             valInput.value = '';
-            salvarDadosNoFirebase(true);
+            salvarItemNoBanco(novoItem);
         };
 
-        window.alternarCompra = function(itemId) {
+        window.alternarCompra = async function(itemId) {
             const item = state.itens.find(i => i.id === itemId);
             if (!item) return;
+
             item.comprado = !item.comprado;
-            salvarDadosNoFirebase(false);
+            item.updatedAt = Date.now();
+            salvarCacheLocal();
+            renderizarTudo();
+
             mostrarToast(
                 item.comprado ? `"${item.descricao}" marcado como Comprado (OK)!` : `"${item.descricao}" desmarcado.`,
                 item.comprado ? '✅' : '🛒'
             );
+
+            if (!db) return;
+            try {
+                await setDoc(doc(db, COL_ITENS, item.id), {
+                    ...item,
+                    serverUpdatedAt: serverTimestamp()
+                }, { merge: true });
+            } catch (erro) {
+                tratarErroFirestore(erro, 'alternar compra');
+            }
         };
 
-        window.excluirItem = function(itemId) {
+        window.excluirItem = async function(itemId) {
             state.itens = state.itens.filter(i => i.id !== itemId);
-            salvarDadosNoFirebase(false);
+            salvarCacheLocal();
+            renderizarTudo();
             mostrarToast('Item removido do orçamento.', '🗑️');
+
+            if (!db) return;
+            try {
+                await deleteDoc(doc(db, COL_ITENS, itemId));
+            } catch (erro) {
+                tratarErroFirestore(erro, 'excluir item');
+            }
         };
 
         window.sincronizarAgora = function() {
-            carregarDoFirebase(false);
+            if (!configEstaPronta(obterConfigFirestore())) {
+                window.abrirModalBanco();
+                mostrarToast('Configure sua API Key do Firestore para sincronizar.', '⚙️');
+                return;
+            }
+            conectarFirestore(true);
         };
 
         // Modais de Metas e Banco
@@ -810,7 +1065,7 @@
             modal.classList.remove('flex');
         };
 
-        window.salvarMetas = function(event) {
+        window.salvarMetas = async function(event) {
             event.preventDefault();
             const novoGeral = lerValorNumerico(document.getElementById('meta-geral-input').value);
             if (novoGeral > 0) {
@@ -822,12 +1077,36 @@
                     cat.meta = Math.max(0, lerValorNumerico(input.value));
                 }
             });
+
             window.fecharModalMetas();
-            salvarDadosNoFirebase(true);
+            salvarCacheLocal();
+            renderizarTudo();
+
+            if (!db) {
+                mostrarToast('Metas salvas localmente!', '💾');
+                return;
+            }
+
+            try {
+                await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                    orcamentoGeral: state.orcamentoGeral,
+                    categorias: state.categorias,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                mostrarToast('Metas salvas no Firestore!', '☁️');
+            } catch (erro) {
+                tratarErroFirestore(erro, 'salvar metas');
+            }
         };
 
         window.abrirModalBanco = function() {
-            document.getElementById('input-cloud-url').value = obterUrlFirebase();
+            const cfg = obterConfigFirestore();
+            document.getElementById('input-firebase-snippet').value = '';
+            document.getElementById('input-firestore-project-id').value = cfg.projectId || 'orcamento-natal';
+            document.getElementById('input-firestore-api-key').value = cfg.apiKey || '';
+            document.getElementById('input-firestore-auth-domain').value = cfg.authDomain || 'orcamento-natal.firebaseapp.com';
+            document.getElementById('input-firestore-app-id').value = cfg.appId || '';
+
             const modal = document.getElementById('modal-banco');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -839,46 +1118,110 @@
             modal.classList.remove('flex');
         };
 
-        window.salvarConfigBanco = function() {
-            const novaUrl = document.getElementById('input-cloud-url').value.trim();
-            if (novaUrl) {
-                localStorage.setItem(CUSTOM_URL_KEY, novaUrl);
-            } else {
-                localStorage.removeItem(CUSTOM_URL_KEY);
+        window.preencherSnippetFirestore = function() {
+            const texto = document.getElementById('input-firebase-snippet').value;
+            if (!texto) return;
+
+            const extrair = (chave) => {
+                const regex = new RegExp(`["']?${chave}["']?\\s*:\\s*["']([^"']+)["']`);
+                const match = texto.match(regex);
+                return match ? match[1].trim() : '';
+            };
+
+            const apiKey = extrair('apiKey');
+            const authDomain = extrair('authDomain');
+            const projectId = extrair('projectId');
+            const appId = extrair('appId');
+
+            if (projectId) document.getElementById('input-firestore-project-id').value = projectId;
+            if (apiKey) document.getElementById('input-firestore-api-key').value = apiKey;
+            if (authDomain) document.getElementById('input-firestore-auth-domain').value = authDomain;
+            if (appId) document.getElementById('input-firestore-app-id').value = appId;
+        };
+
+        window.salvarConfigBanco = async function() {
+            const novaConfig = {
+                projectId: document.getElementById('input-firestore-project-id').value.trim() || 'orcamento-natal',
+                apiKey: document.getElementById('input-firestore-api-key').value.trim(),
+                authDomain: document.getElementById('input-firestore-auth-domain').value.trim(),
+                appId: document.getElementById('input-firestore-app-id').value.trim()
+            };
+
+            if (!novaConfig.apiKey || !novaConfig.projectId) {
+                mostrarToast('Informe pelo menos Project ID e API Key.', '⚠️');
+                return;
             }
+
+            localStorage.setItem(FIRESTORE_CONFIG_KEY, JSON.stringify(novaConfig));
             window.fecharModalBanco();
-            carregarDoFirebase(false);
+            await conectarFirestore(true);
         };
 
-        window.restaurarPadraoFirebase = function() {
+        window.restaurarPadrao = async function() {
+            if (!confirm('Tem certeza que deseja zerar todos os itens e restaurar as metas padrão?')) {
+                return;
+            }
+
             state = criarEstadoInicial();
+            salvarCacheLocal();
+            renderizarTudo();
             window.fecharModalBanco();
-            salvarDadosNoFirebase(true);
+
+            if (!db) {
+                mostrarToast('Orçamento zerado localmente.', '🗑️');
+                return;
+            }
+
+            try {
+                const snap = await getDocs(collection(db, COL_ITENS));
+                const batch = writeBatch(db);
+                snap.forEach((docSnap) => batch.delete(docSnap.ref));
+                batch.set(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                    orcamentoGeral: state.orcamentoGeral,
+                    categorias: state.categorias,
+                    updatedAt: serverTimestamp()
+                });
+                await batch.commit();
+                mostrarToast('Orçamento zerado no Firestore!', '🗑️');
+            } catch (erro) {
+                tratarErroFirestore(erro, 'restaurar padrão');
+            }
+        };
+
+        window.exportarBackupJson = function() {
+            const conteudo = JSON.stringify(state, null, 2);
+            const blob = new Blob([conteudo], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const dataHoje = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = `orcamento-natal-backup-${dataHoje}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            mostrarToast('Backup JSON exportado!', '📥');
         };
 
         // ============================================================================
-        // INICIALIZAÇÃO AUTOMÁTICA + POLLING DE SINCRONIZAÇÃO
+        // INICIALIZAÇÃO AUTOMÁTICA (CACHE LOCAL + STREAM EM TEMPO REAL DO FIRESTORE)
         // ============================================================================
+        window.addEventListener('online', () => {
+            if (configEstaPronta(obterConfigFirestore())) {
+                atualizarIndicadorConexao('online');
+            }
+        });
+
+        window.addEventListener('offline', () => {
+            if (db) {
+                atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
+            }
+        });
+
         (function iniciarAplicativo() {
-            // 1. Carrega cache local imediatamente para abrir rápido
-            try {
-                const salvoLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
-                if (salvoLocal) {
-                    state = normalizarEstado(JSON.parse(salvoLocal));
-                }
-            } catch (e) {}
-
+            state = carregarCacheLocal();
             renderizarTudo();
-
-            // 2. Conecta ao Firebase Realtime Database (orcamento-natal) e inicializa se estiver null
-            carregarDoFirebase(true);
-
-            // 3. Sincroniza automaticamente a cada 10 segundos entre celulares/computadores
-            setInterval(() => {
-                if (!document.hidden && !isSaving) {
-                    carregarDoFirebase(true);
-                }
-            }, 10000);
+            conectarFirestore(false);
         })();
     </script>
 </body>
