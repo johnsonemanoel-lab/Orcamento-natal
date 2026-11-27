@@ -61,11 +61,11 @@
 </head>
 <body class="text-slate-800 antialiased min-h-screen pb-16">
 
-    <!-- Alerta de Permissão do Cloud Firestore -->
+    <!-- Alerta de Permissão do Firebase Realtime Database -->
     <div id="firebase-permission-alert" class="hidden bg-amber-500 text-slate-950 px-4 py-3 shadow-md">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs sm:text-sm">
             <div>
-                <strong>⚠️ Atenção nas Regras do Cloud Firestore (orcamento-natal):</strong> O banco recusou a leitura/gravação por permissão. No console do Firebase, abra <strong>Firestore Database → Regras</strong>, libere as coleções <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">orcamento</code> e <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">orcamento_itens</code> e clique em <strong>Publicar</strong>.
+                <strong>⚠️ Atenção nas Regras do Firebase (orcamento-natal):</strong> O banco recusou a leitura/gravação por permissão. No console do Firebase, abra <strong>Realtime Database → Regras</strong>, deixe <code class="bg-amber-200 px-1.5 py-0.5 rounded font-mono">".read": true, ".write": true</code> e clique em <strong>Publicar</strong>.
             </div>
             <button type="button" onclick="window.abrirModalBanco()" class="bg-slate-900 text-white font-semibold px-3 py-1.5 rounded-lg shrink-0 hover:bg-slate-800 transition cursor-pointer">
                 Ver Como Fazer
@@ -89,14 +89,14 @@
 
             <!-- Botões de Ação e Status do Banco -->
             <div class="flex items-center gap-2 flex-wrap">
-                <!-- Status Cloud Firestore -->
-                <button type="button" onclick="window.abrirModalBanco()" class="text-xs bg-white/10 hover:bg-white/20 text-white font-semibold px-3 py-2 rounded-xl border border-white/15 transition flex items-center gap-2 cursor-pointer" title="Configurações do Cloud Firestore">
-                    <span id="cloud-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                    <span id="cloud-status-text">Configurar Firestore</span>
+                <!-- Status Firebase Tempo Real -->
+                <button type="button" onclick="window.abrirModalBanco()" class="text-xs bg-white/10 hover:bg-white/20 text-white font-semibold px-3 py-2 rounded-xl border border-white/15 transition flex items-center gap-2 cursor-pointer" title="Configurações do Banco Firebase em Tempo Real">
+                    <span id="cloud-dot" class="w-2.5 h-2.5 rounded-full bg-indigo-300 animate-pulse"></span>
+                    <span id="cloud-status-text">Conectando: orcamento-natal...</span>
                 </button>
 
                 <!-- Botão Sincronizar Agora -->
-                <button type="button" onclick="window.sincronizarAgora()" class="text-xs bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 font-semibold px-3 py-2 rounded-xl border border-indigo-400/30 transition flex items-center gap-1.5 cursor-pointer" title="Reconectar e sincronizar com o Cloud Firestore">
+                <button type="button" onclick="window.sincronizarAgora()" class="text-xs bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 font-semibold px-3 py-2 rounded-xl border border-indigo-400/30 transition flex items-center gap-1.5 cursor-pointer" title="Reconectar e sincronizar com o Firebase">
                     <span id="sync-icon">🔄</span>
                     <span class="hidden sm:inline">Sincronizar</span>
                 </button>
@@ -232,7 +232,7 @@
     <!-- Notificação Flutuante (Toast) -->
     <div id="toast-feedback" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-xl border border-white/10 items-center gap-2 transition-all">
         <span id="toast-icon">✅</span>
-        <span id="toast-text">Salvo no Firestore!</span>
+        <span id="toast-text">Salvo no Firebase!</span>
     </div>
 
     <!-- Modal 1: Ajustar Orçamento Geral e Metas Individuais -->
@@ -262,58 +262,31 @@
         </div>
     </div>
 
-    <!-- Modal 2: Status e Configuração do Cloud Firestore -->
+    <!-- Modal 2: Status e Configuração do Banco Firebase (Tempo Real via WebSocket) -->
     <div id="modal-banco" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-auto max-h-[92vh] overflow-y-auto custom-scroll">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 class="text-base font-extrabold text-slate-800">🔥 Banco de Dados Cloud Firestore</h3>
+                <h3 class="text-base font-extrabold text-slate-800">🔥 Banco Firebase em Tempo Real (WebSocket)</h3>
                 <button type="button" onclick="window.fecharModalBanco()" class="text-slate-400 hover:text-slate-600 font-bold text-lg px-2 cursor-pointer">✕</button>
             </div>
 
             <div class="mt-4 space-y-4 text-xs text-slate-600">
-                <div id="modal-banco-status-box" class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950">
-                    <p class="font-bold mb-1">ℹ️ Persistência offline + tempo real via Cloud Firestore</p>
-                    <p>Cada peça adicionada, marcada como comprada ou removida é salva como um documento individual na coleção <code class="bg-white/80 px-1 py-0.5 rounded font-mono">orcamento_itens</code>, evitando perda de dados por sobrescrita simultânea.</p>
+                <div id="modal-banco-status-box" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+                    <p class="font-bold mb-1">✅ Sincronização instantânea via WebSocket por item individual</p>
+                    <p>Cada peça adicionada, marcada como comprada ou removida é gravada diretamente em <code class="bg-white/80 px-1 py-0.5 rounded font-mono">orcamento_v3/itens/{id}</code> via SDK oficial do Firebase, sem sobrescrever o banco inteiro nem depender de <em>polling</em>.</p>
                 </div>
 
-                <!-- Colagem rápida do snippet firebaseConfig -->
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Colar snippet <code class="font-mono text-indigo-700">firebaseConfig</code> do Console Firebase (opcional):</label>
-                    <textarea id="input-firebase-snippet" rows="3" placeholder='Cole aqui o bloco const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "orcamento-natal", appId: "..." };' oninput="window.preencherSnippetFirestore()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-[11px] rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                </div>
-
-                <!-- Campos individuais -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Project ID:</label>
-                        <input type="text" id="input-firestore-project-id" placeholder="orcamento-natal" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">API Key:</label>
-                        <input type="text" id="input-firestore-api-key" placeholder="AIzaSy..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Auth Domain:</label>
-                        <input type="text" id="input-firestore-auth-domain" placeholder="orcamento-natal.firebaseapp.com" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">App ID (opcional):</label>
-                        <input type="text" id="input-firestore-app-id" placeholder="1:...:web:..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
+                    <label class="block font-bold text-slate-700 mb-1">URL do Banco Firebase:</label>
+                    <input type="url" id="input-firebase-url" placeholder="https://orcamento-natal-default-rtdb.firebaseio.com" class="w-full bg-slate-50 border border-slate-300 text-slate-800 font-mono text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
 
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-                    <p class="font-bold text-slate-700">📌 Regras recomendadas no Cloud Firestore (aba "Regras"):</p>
-                    <p>No console do Firebase, ative o <strong>Cloud Firestore</strong> no projeto <code class="font-mono font-bold">orcamento-natal</code> e publique estas regras:</p>
-                    <pre class="bg-slate-900 text-emerald-400 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /orcamento/{docId} {
-      allow read, write: if true;
-    }
-    match /orcamento_itens/{itemId} {
-      allow read, write: if true;
-    }
+                    <p class="font-bold text-slate-700">📌 Regras recomendadas no Firebase Realtime Database (aba "Regras"):</p>
+                    <pre class="bg-slate-900 text-emerald-400 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">{
+  "rules": {
+    ".read": true,
+    ".write": true
   }
 }</pre>
                 </div>
@@ -329,7 +302,7 @@ service cloud.firestore {
                         <button type="button" onclick="window.abrirSeletorImportacao()" class="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer">
                             📤 Importar Backup (JSON)
                         </button>
-                        <button type="button" onclick="window.forcarEnvioParaFirestore()" class="px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer">
+                        <button type="button" onclick="window.forcarEnvioParaNuvem()" class="px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer">
                             ☁️ Enviar Locais p/ Nuvem
                         </button>
                         <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" onchange="window.importarBackupJson(event)">
@@ -346,40 +319,22 @@ service cloud.firestore {
     <script type="module">
         import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import {
-            initializeFirestore,
-            getFirestore,
-            persistentLocalCache,
-            persistentMultipleTabManager,
-            doc,
-            collection,
-            setDoc,
-            deleteDoc,
-            onSnapshot,
-            getDoc,
-            getDocs,
-            writeBatch,
-            serverTimestamp
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+            getDatabase,
+            ref,
+            set,
+            update,
+            remove,
+            get,
+            onValue
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
         // ============================================================================
-        // CONFIGURAÇÃO DO CLOUD FIRESTORE
-        // Dica: Para não precisar configurar em cada celular/navegador, você pode
-        // preencher sua apiKey e appId diretamente abaixo e publicar no GitHub.
+        // CONFIGURAÇÃO DO FIREBASE REALTIME DATABASE (SDK MODULAR VIA WEBSOCKET)
         // ============================================================================
-        const DEFAULT_FIREBASE_CONFIG = {
-            apiKey: "",
-            authDomain: "orcamento-natal.firebaseapp.com",
-            projectId: "orcamento-natal",
-            appId: ""
-        };
-
-        const LOCAL_STORAGE_KEY = "orcamento_natal_dados_v3";
-        const LEGACY_LOCAL_STORAGE_KEY = "orcamento_natal_dados_v2";
-        const FIRESTORE_CONFIG_KEY = "orcamento_natal_firestore_config_v1";
-
-        const COL_ORCAMENTO = "orcamento";
-        const DOC_CONFIG = "config";
-        const COL_ITENS = "orcamento_itens";
+        const DEFAULT_DATABASE_URL = "https://orcamento-natal-default-rtdb.firebaseio.com";
+        const ROOT_PATH = "orcamento_v3";
+        const LOCAL_STORAGE_KEY = "orcamento_natal_dados_v4";
+        const CUSTOM_DB_URL_KEY = "orcamento_natal_db_url_v4";
 
         // Estrutura inicial pré-carregada com o backup oficial (27/11/2026)
         function criarEstadoInicial() {
@@ -481,8 +436,10 @@ service cloud.firestore {
         let db = null;
         let unsubscribeConfig = null;
         let unsubscribeItens = null;
-        let isSeeding = false;
-        let activeConfig = null;
+        let unsubscribeConnected = null;
+        let offlineTimer = null;
+        let isBatchWriting = false;
+        let activeDatabaseUrl = DEFAULT_DATABASE_URL;
 
         // ============================================================================
         // FUNÇÕES UTILITÁRIAS DE FORMATAÇÃO, CONVERSÃO E CACHE LOCAL
@@ -596,26 +553,15 @@ service cloud.firestore {
 
         function carregarCacheLocal() {
             try {
-                const salvoV3 = localStorage.getItem(LOCAL_STORAGE_KEY);
-                if (salvoV3) {
-                    const normalizado = normalizarEstado(JSON.parse(salvoV3));
+                const salvoV4 = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (salvoV4) {
+                    const normalizado = normalizarEstado(JSON.parse(salvoV4));
                     if (normalizado.itens.length === 0 && !normalizado.zeradoManualmente) {
                         const restaurado = criarEstadoInicial();
                         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(restaurado));
                         return restaurado;
                     }
                     return normalizado;
-                }
-                const salvoLegado = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
-                if (salvoLegado) {
-                    const migrado = normalizarEstado(JSON.parse(salvoLegado));
-                    if (migrado.itens.length === 0 && !migrado.zeradoManualmente) {
-                        const restaurado = criarEstadoInicial();
-                        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(restaurado));
-                        return restaurado;
-                    }
-                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(migrado));
-                    return migrado;
                 }
             } catch (e) {
                 console.warn('Erro ao ler cache local:', e);
@@ -628,25 +574,21 @@ service cloud.firestore {
         }
 
         // ============================================================================
-        // CONFIGURAÇÃO E INDICADOR DE CONEXÃO DO CLOUD FIRESTORE
+        // CONFIGURAÇÃO E CONEXÃO EM TEMPO REAL VIA WEBSOCKET (SDK FIREBASE)
         // ============================================================================
-        function obterConfigFirestore() {
-            let saved = {};
+        function obterUrlBanco() {
+            let raw = '';
             try {
-                const raw = localStorage.getItem(FIRESTORE_CONFIG_KEY);
-                if (raw) saved = JSON.parse(raw) || {};
+                raw = localStorage.getItem(CUSTOM_DB_URL_KEY) || '';
             } catch (e) {}
-
-            return {
-                apiKey: String(saved.apiKey || DEFAULT_FIREBASE_CONFIG.apiKey || '').trim(),
-                authDomain: String(saved.authDomain || DEFAULT_FIREBASE_CONFIG.authDomain || '').trim(),
-                projectId: String(saved.projectId || DEFAULT_FIREBASE_CONFIG.projectId || '').trim(),
-                appId: String(saved.appId || DEFAULT_FIREBASE_CONFIG.appId || '').trim()
-            };
-        }
-
-        function configEstaPronta(cfg) {
-            return Boolean(cfg && cfg.apiKey && cfg.projectId);
+            let url = String(raw || DEFAULT_DATABASE_URL).trim();
+            if (!url) url = DEFAULT_DATABASE_URL;
+            try {
+                const parsed = new URL(url);
+                return `${parsed.protocol}//${parsed.host}`;
+            } catch (e) {
+                return DEFAULT_DATABASE_URL;
+            }
         }
 
         function atualizarIndicadorConexao(status, detalhe = '') {
@@ -656,18 +598,14 @@ service cloud.firestore {
 
             if (status === 'online') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-                text.textContent = detalhe || `Firestore: ${activeConfig?.projectId || 'orcamento-natal'}`;
+                text.textContent = detalhe || 'Tempo Real: orcamento-natal';
                 alertBox.classList.add('hidden');
             } else if (status === 'syncing') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-300 animate-ping';
-                text.textContent = detalhe || 'Sincronizando Firestore...';
-            } else if (status === 'needs_config') {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-                text.textContent = 'Configurar Firestore (Local)';
-                alertBox.classList.add('hidden');
+                text.textContent = detalhe || 'Conectando: orcamento-natal...';
             } else if (status === 'permission_error') {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-                text.textContent = 'Firestore: Liberar Regras';
+                text.textContent = 'Firebase: Liberar Regras';
                 alertBox.classList.remove('hidden');
             } else {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
@@ -675,22 +613,27 @@ service cloud.firestore {
             }
         }
 
-        function tratarErroFirestore(erro, contexto = 'operação') {
-            console.error(`Erro no Firestore (${contexto}):`, erro);
-            const code = erro?.code || '';
-            if (code === 'permission-denied' || String(erro?.message || '').includes('permission')) {
+        function tratarErroBanco(erro, contexto = 'operação') {
+            console.error(`Erro no Firebase (${contexto}):`, erro);
+            const msg = String(erro?.message || erro?.code || '').toLowerCase();
+            if (msg.includes('permission')) {
                 atualizarIndicadorConexao('permission_error');
-                mostrarToast('Permissão negada no Firestore. Verifique as Regras.', '⚠️');
-            } else if (code === 'unavailable' || !navigator.onLine) {
+                mostrarToast('Permissão negada no Firebase. Verifique as Regras.', '⚠️');
+            } else if (!navigator.onLine || msg.includes('network') || msg.includes('disconnected')) {
                 atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
                 mostrarToast('Offline — salvo no cache local para sincronizar depois.', '📡');
             } else {
-                atualizarIndicadorConexao('offline', 'Erro no Firestore (Local)');
-                mostrarToast('Salvo localmente. Verifique a configuração do Firestore.', '⚠️');
+                atualizarIndicadorConexao('offline', 'Erro na Nuvem (Local)');
+                mostrarToast('Salvo localmente. Verifique a URL do banco.', '⚠️');
             }
         }
 
         async function limparConexaoAtual() {
+            clearTimeout(offlineTimer);
+            if (unsubscribeConnected) {
+                unsubscribeConnected();
+                unsubscribeConnected = null;
+            }
             if (unsubscribeConfig) {
                 unsubscribeConfig();
                 unsubscribeConfig = null;
@@ -708,199 +651,138 @@ service cloud.firestore {
             }
         }
 
-        async function sincronizarEstadoCompletoNoFirestore(firestoreDb, estadoParaEnviar, substituirExistentes = true) {
-            if (!firestoreDb) return;
-            isSeeding = true;
+        function construirPayloadNuvem(estado) {
+            const normalizado = normalizarEstado(estado);
+            const itensMap = {};
+            normalizado.itens.forEach((item) => {
+                itensMap[item.id] = item;
+            });
+            return {
+                config: {
+                    orcamentoGeral: normalizado.orcamentoGeral,
+                    zeradoManualmente: Boolean(normalizado.zeradoManualmente),
+                    updatedAt: Date.now(),
+                    categorias: normalizado.categorias
+                },
+                itens: itensMap
+            };
+        }
+
+        async function sincronizarEstadoCompletoNaNuvem(database, estadoParaEnviar) {
+            if (!database) return;
+            isBatchWriting = true;
             try {
-                const operacoes = [];
-                const itensNormalizados = (estadoParaEnviar.itens || []).map((item, idx) => normalizarItem(item, idx));
-
-                if (substituirExistentes) {
-                    const snapExistentes = await getDocs(collection(firestoreDb, COL_ITENS));
-                    const idsNovos = new Set(itensNormalizados.map(i => i.id));
-                    snapExistentes.forEach((docSnap) => {
-                        if (!idsNovos.has(docSnap.id)) {
-                            operacoes.push({ type: 'delete', ref: docSnap.ref });
-                        }
-                    });
-                }
-
-                operacoes.push({
-                    type: 'set',
-                    ref: doc(firestoreDb, COL_ORCAMENTO, DOC_CONFIG),
-                    data: {
-                        orcamentoGeral: Number(estadoParaEnviar.orcamentoGeral) || 2000,
-                        categorias: normalizarCategorias(estadoParaEnviar.categorias),
-                        zeradoManualmente: Boolean(estadoParaEnviar.zeradoManualmente),
-                        updatedAt: serverTimestamp()
-                    }
-                });
-
-                const baseTs = Date.now();
-                itensNormalizados.forEach((item, idx) => {
-                    const createdAt = Number(item.createdAt) || (baseTs + idx);
-                    operacoes.push({
-                        type: 'set',
-                        ref: doc(firestoreDb, COL_ITENS, item.id),
-                        data: {
-                            id: item.id,
-                            descricao: item.descricao,
-                            valor: item.valor,
-                            categoriaId: item.categoriaId,
-                            comprado: item.comprado,
-                            createdAt,
-                            updatedAt: Number(item.updatedAt) || createdAt
-                        }
-                    });
-                });
-
-                const CHUNK_SIZE = 400;
-                for (let i = 0; i < operacoes.length; i += CHUNK_SIZE) {
-                    const batch = writeBatch(firestoreDb);
-                    const chunk = operacoes.slice(i, i + CHUNK_SIZE);
-                    chunk.forEach((op) => {
-                        if (op.type === 'delete') {
-                            batch.delete(op.ref);
-                        } else {
-                            batch.set(op.ref, op.data);
-                        }
-                    });
-                    await batch.commit();
-                }
+                await set(ref(database, ROOT_PATH), construirPayloadNuvem(estadoParaEnviar));
             } finally {
-                isSeeding = false;
+                isBatchWriting = false;
             }
         }
 
-        async function conectarFirestore(mostrarToastConexao = false) {
+        async function conectarBanco(mostrarToastConexao = false) {
             await limparConexaoAtual();
-            const cfg = obterConfigFirestore();
-            activeConfig = cfg;
-
-            if (!configEstaPronta(cfg)) {
-                atualizarIndicadorConexao('needs_config');
-                if (mostrarToastConexao) {
-                    mostrarToast('Informe a API Key do Cloud Firestore para sincronizar na nuvem.', '⚙️');
-                }
-                return false;
-            }
+            const dbUrl = obterUrlBanco();
+            activeDatabaseUrl = dbUrl;
 
             const estadoLocal = normalizarEstado(state);
-            atualizarIndicadorConexao('syncing', 'Conectando ao Firestore...');
+            atualizarIndicadorConexao('syncing', 'Conectando: orcamento-natal...');
 
             try {
-                const firebaseConfig = {
-                    apiKey: cfg.apiKey,
-                    projectId: cfg.projectId
-                };
-                if (cfg.authDomain) firebaseConfig.authDomain = cfg.authDomain;
-                if (cfg.appId) firebaseConfig.appId = cfg.appId;
+                const app = initializeApp({
+                    databaseURL: dbUrl,
+                    projectId: 'orcamento-natal'
+                });
+                db = getDatabase(app);
 
-                const app = initializeApp(firebaseConfig);
-                try {
-                    db = initializeFirestore(app, {
-                        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-                    });
-                } catch (cacheErr) {
-                    console.warn('Fallback para getFirestore sem cache persistente multi-abas:', cacheErr);
-                    db = getFirestore(app);
-                }
+                const rootRef = ref(db, ROOT_PATH);
+                const configRef = ref(db, `${ROOT_PATH}/config`);
+                const itensRef = ref(db, `${ROOT_PATH}/itens`);
+                const connectedRef = ref(db, '.info/connected');
 
-                const configRef = doc(db, COL_ORCAMENTO, DOC_CONFIG);
-                const itensRef = collection(db, COL_ITENS);
-
-                // Sincronização inicial antes de anexar listeners para evitar race condition
-                const [configSnap, itensSnap] = await Promise.all([
-                    getDoc(configRef),
-                    getDocs(itensRef)
-                ]);
-
-                if (!configSnap.exists()) {
-                    await sincronizarEstadoCompletoNoFirestore(db, estadoLocal, false);
+                // Leitura inicial antes de ligar listeners para evitar sobrescrever dados locais
+                const rootSnap = await get(rootRef);
+                if (!rootSnap.exists()) {
+                    await sincronizarEstadoCompletoNaNuvem(db, estadoLocal);
                     state = estadoLocal;
                     salvarCacheLocal();
                     renderizarTudo();
-                    mostrarToast('Cloud Firestore inicializado com seus dados!', '🎉');
+                    mostrarToast('Banco conectado e inicializado na nuvem!', '🎉');
                 } else {
-                    const configRemota = configSnap.data() || {};
-                    const zeradoNaNuvem = Boolean(configRemota.zeradoManualmente);
+                    const val = rootSnap.val() || {};
+                    const configRemota = val.config || {};
+                    const itensMap = val.itens || {};
+                    const itensRemotos = Object.values(itensMap)
+                        .filter(Boolean)
+                        .map((item, idx) => normalizarItem(item, idx))
+                        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-                    if (itensSnap.empty && !zeradoNaNuvem && estadoLocal.itens.length > 0) {
-                        await sincronizarEstadoCompletoNoFirestore(db, estadoLocal, false);
+                    if (itensRemotos.length === 0 && !configRemota.zeradoManualmente && estadoLocal.itens.length > 0) {
+                        await sincronizarEstadoCompletoNaNuvem(db, estadoLocal);
                         state = estadoLocal;
                         salvarCacheLocal();
                         renderizarTudo();
-                        mostrarToast('Itens restaurados e sincronizados no Firestore!', '🎉');
                     } else {
-                        const itensRemotos = [];
-                        itensSnap.forEach((docSnap) => {
-                            itensRemotos.push(normalizarItem({ id: docSnap.id, ...docSnap.data() }));
-                        });
-                        itensRemotos.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
                         state.orcamentoGeral = Number(configRemota.orcamentoGeral) > 0 ? Number(configRemota.orcamentoGeral) : 2000;
                         state.categorias = normalizarCategorias(configRemota.categorias);
-                        state.zeradoManualmente = zeradoNaNuvem;
+                        state.zeradoManualmente = Boolean(configRemota.zeradoManualmente);
                         state.itens = itensRemotos;
                         salvarCacheLocal();
                         renderizarTudo();
                     }
                 }
 
-                // 1. Listener em tempo real para Orçamento Geral e Metas (orcamento/config)
-                unsubscribeConfig = onSnapshot(
+                // 1. Listener em tempo real para Orçamento Geral e Metas (orcamento_v3/config)
+                unsubscribeConfig = onValue(
                     configRef,
                     (snap) => {
-                        if (!snap.exists() || isSeeding) return;
-
-                        const data = snap.data() || {};
+                        if (!snap.exists() || isBatchWriting) return;
+                        const data = snap.val() || {};
                         state.orcamentoGeral = Number(data.orcamentoGeral) > 0 ? Number(data.orcamentoGeral) : 2000;
                         state.categorias = normalizarCategorias(data.categorias);
                         state.zeradoManualmente = Boolean(data.zeradoManualmente);
                         salvarCacheLocal();
                         renderizarTudo();
-
-                        if (snap.metadata.fromCache && !navigator.onLine) {
-                            atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
-                        } else {
-                            atualizarIndicadorConexao('online');
-                        }
                     },
-                    (erro) => tratarErroFirestore(erro, 'config')
+                    (erro) => tratarErroBanco(erro, 'config')
                 );
 
-                // 2. Listener em tempo real para Itens individuais (orcamento_itens)
-                unsubscribeItens = onSnapshot(
+                // 2. Listener em tempo real para Itens individuais (orcamento_v3/itens)
+                unsubscribeItens = onValue(
                     itensRef,
-                    (snapshot) => {
-                        if (isSeeding) return;
-
-                        const novosItens = [];
-                        snapshot.forEach((docSnap) => {
-                            novosItens.push(normalizarItem({ id: docSnap.id, ...docSnap.data() }));
-                        });
-                        novosItens.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                    (snap) => {
+                        if (isBatchWriting) return;
+                        const map = snap.val() || {};
+                        const novosItens = Object.values(map)
+                            .filter(Boolean)
+                            .map((item, idx) => normalizarItem(item, idx))
+                            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
                         state.itens = novosItens;
                         salvarCacheLocal();
                         renderizarTudo();
-
-                        if (snapshot.metadata.fromCache && !navigator.onLine) {
-                            atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
-                        } else {
-                            atualizarIndicadorConexao('online');
-                        }
+                        atualizarIndicadorConexao('online');
                     },
-                    (erro) => tratarErroFirestore(erro, 'itens')
+                    (erro) => tratarErroBanco(erro, 'itens')
                 );
+
+                // 3. Monitoramento de conexão WebSocket (.info/connected)
+                unsubscribeConnected = onValue(connectedRef, (snap) => {
+                    clearTimeout(offlineTimer);
+                    if (snap.val() === true) {
+                        atualizarIndicadorConexao('online');
+                    } else {
+                        offlineTimer = setTimeout(() => {
+                            atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
+                        }, 3000);
+                    }
+                });
 
                 atualizarIndicadorConexao('online');
                 if (mostrarToastConexao) {
-                    mostrarToast(`Conectado ao Cloud Firestore (${cfg.projectId})!`, '☁️');
+                    mostrarToast('Sincronizado em tempo real com o Firebase!', '☁️');
                 }
                 return true;
             } catch (erro) {
-                tratarErroFirestore(erro, 'inicialização');
+                tratarErroBanco(erro, 'inicialização');
                 return false;
             }
         }
@@ -1077,7 +959,7 @@ service cloud.firestore {
         }
 
         // ============================================================================
-        // PERSISTÊNCIA ATÔMICA POR DOCUMENTO NO CLOUD FIRESTORE
+        // PERSISTÊNCIA ATÔMICA POR ITEM NO FIREBASE REALTIME DATABASE
         // ============================================================================
         async function salvarItemNoBanco(item) {
             const estavaZerado = Boolean(state.zeradoManualmente);
@@ -1087,24 +969,21 @@ service cloud.firestore {
             renderizarTudo();
 
             if (!db) {
-                mostrarToast('Item salvo localmente (configure o Firestore para nuvem).', '💾');
+                mostrarToast('Item salvo localmente!', '💾');
                 return;
             }
 
             try {
-                await setDoc(doc(db, COL_ITENS, item.id), {
-                    ...item,
-                    serverUpdatedAt: serverTimestamp()
-                });
+                await set(ref(db, `${ROOT_PATH}/itens/${item.id}`), item);
                 if (estavaZerado) {
-                    await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                    await update(ref(db, `${ROOT_PATH}/config`), {
                         zeradoManualmente: false,
-                        updatedAt: serverTimestamp()
-                    }, { merge: true });
+                        updatedAt: Date.now()
+                    });
                 }
-                mostrarToast('Item salvo no Firestore!', '☁️');
+                mostrarToast('Item salvo no Firebase!', '☁️');
             } catch (erro) {
-                tratarErroFirestore(erro, 'adicionar item');
+                tratarErroBanco(erro, 'adicionar item');
             }
         }
 
@@ -1194,12 +1073,12 @@ service cloud.firestore {
 
             if (!db) return;
             try {
-                await setDoc(doc(db, COL_ITENS, item.id), {
-                    ...item,
-                    serverUpdatedAt: serverTimestamp()
-                }, { merge: true });
+                await update(ref(db, `${ROOT_PATH}/itens/${item.id}`), {
+                    comprado: item.comprado,
+                    updatedAt: item.updatedAt
+                });
             } catch (erro) {
-                tratarErroFirestore(erro, 'alternar compra');
+                tratarErroBanco(erro, 'alternar compra');
             }
         };
 
@@ -1214,25 +1093,20 @@ service cloud.firestore {
 
             if (!db) return;
             try {
-                await deleteDoc(doc(db, COL_ITENS, itemId));
+                await remove(ref(db, `${ROOT_PATH}/itens/${itemId}`));
                 if (state.itens.length === 0) {
-                    await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                    await update(ref(db, `${ROOT_PATH}/config`), {
                         zeradoManualmente: true,
-                        updatedAt: serverTimestamp()
-                    }, { merge: true });
+                        updatedAt: Date.now()
+                    });
                 }
             } catch (erro) {
-                tratarErroFirestore(erro, 'excluir item');
+                tratarErroBanco(erro, 'excluir item');
             }
         };
 
         window.sincronizarAgora = function() {
-            if (!configEstaPronta(obterConfigFirestore())) {
-                window.abrirModalBanco();
-                mostrarToast('Configure sua API Key do Firestore para sincronizar.', '⚙️');
-                return;
-            }
-            conectarFirestore(true);
+            conectarBanco(true);
         };
 
         // Modais de Metas e Banco
@@ -1282,25 +1156,19 @@ service cloud.firestore {
             }
 
             try {
-                await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                await update(ref(db, `${ROOT_PATH}/config`), {
                     orcamentoGeral: state.orcamentoGeral,
                     categorias: state.categorias,
-                    updatedAt: serverTimestamp()
-                }, { merge: true });
-                mostrarToast('Metas salvas no Firestore!', '☁️');
+                    updatedAt: Date.now()
+                });
+                mostrarToast('Metas salvas no Firebase!', '☁️');
             } catch (erro) {
-                tratarErroFirestore(erro, 'salvar metas');
+                tratarErroBanco(erro, 'salvar metas');
             }
         };
 
         window.abrirModalBanco = function() {
-            const cfg = obterConfigFirestore();
-            document.getElementById('input-firebase-snippet').value = '';
-            document.getElementById('input-firestore-project-id').value = cfg.projectId || 'orcamento-natal';
-            document.getElementById('input-firestore-api-key').value = cfg.apiKey || '';
-            document.getElementById('input-firestore-auth-domain').value = cfg.authDomain || 'orcamento-natal.firebaseapp.com';
-            document.getElementById('input-firestore-app-id').value = cfg.appId || '';
-
+            document.getElementById('input-firebase-url').value = obterUrlBanco();
             const modal = document.getElementById('modal-banco');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -1312,43 +1180,15 @@ service cloud.firestore {
             modal.classList.remove('flex');
         };
 
-        window.preencherSnippetFirestore = function() {
-            const texto = document.getElementById('input-firebase-snippet').value;
-            if (!texto) return;
-
-            const extrair = (chave) => {
-                const regex = new RegExp(`["']?${chave}["']?\\s*:\\s*["']([^"']+)["']`);
-                const match = texto.match(regex);
-                return match ? match[1].trim() : '';
-            };
-
-            const apiKey = extrair('apiKey');
-            const authDomain = extrair('authDomain');
-            const projectId = extrair('projectId');
-            const appId = extrair('appId');
-
-            if (projectId) document.getElementById('input-firestore-project-id').value = projectId;
-            if (apiKey) document.getElementById('input-firestore-api-key').value = apiKey;
-            if (authDomain) document.getElementById('input-firestore-auth-domain').value = authDomain;
-            if (appId) document.getElementById('input-firestore-app-id').value = appId;
-        };
-
         window.salvarConfigBanco = async function() {
-            const novaConfig = {
-                projectId: document.getElementById('input-firestore-project-id').value.trim() || 'orcamento-natal',
-                apiKey: document.getElementById('input-firestore-api-key').value.trim(),
-                authDomain: document.getElementById('input-firestore-auth-domain').value.trim(),
-                appId: document.getElementById('input-firestore-app-id').value.trim()
-            };
-
-            if (!novaConfig.apiKey || !novaConfig.projectId) {
-                mostrarToast('Informe pelo menos Project ID e API Key.', '⚠️');
-                return;
+            const novaUrl = document.getElementById('input-firebase-url').value.trim();
+            if (novaUrl) {
+                localStorage.setItem(CUSTOM_DB_URL_KEY, novaUrl);
+            } else {
+                localStorage.removeItem(CUSTOM_DB_URL_KEY);
             }
-
-            localStorage.setItem(FIRESTORE_CONFIG_KEY, JSON.stringify(novaConfig));
             window.fecharModalBanco();
-            await conectarFirestore(true);
+            await conectarBanco(true);
         };
 
         window.restaurarPadrao = async function() {
@@ -1367,10 +1207,10 @@ service cloud.firestore {
             }
 
             try {
-                await sincronizarEstadoCompletoNoFirestore(db, state, true);
-                mostrarToast('Orçamento zerado no Firestore!', '🗑️');
+                await sincronizarEstadoCompletoNaNuvem(db, state);
+                mostrarToast('Orçamento zerado no Firebase!', '🗑️');
             } catch (erro) {
-                tratarErroFirestore(erro, 'restaurar padrão');
+                tratarErroBanco(erro, 'restaurar padrão');
             }
         };
 
@@ -1422,8 +1262,8 @@ service cloud.firestore {
                 window.fecharModalBanco();
 
                 if (db) {
-                    await sincronizarEstadoCompletoNoFirestore(db, state, true);
-                    mostrarToast(`Backup importado (${state.itens.length} itens) e enviado ao Firestore!`, '☁️');
+                    await sincronizarEstadoCompletoNaNuvem(db, state);
+                    mostrarToast(`Backup importado (${state.itens.length} itens) e enviado ao Firebase!`, '☁️');
                 } else {
                     mostrarToast(`Backup importado localmente (${state.itens.length} itens)!`, '📤');
                 }
@@ -1435,30 +1275,28 @@ service cloud.firestore {
             }
         };
 
-        window.forcarEnvioParaFirestore = async function() {
+        window.forcarEnvioParaNuvem = async function() {
             if (!db) {
-                mostrarToast('Configure sua API Key e clique em "Salvar e Conectar" primeiro.', '⚙️');
+                mostrarToast('Conecte ao banco Firebase primeiro.', '⚙️');
                 return;
             }
-            if (!confirm(`Enviar os ${state.itens.length} item(ns) e metas atuais deste navegador para o Cloud Firestore?`)) {
+            if (!confirm(`Enviar os ${state.itens.length} item(ns) e metas atuais deste navegador para o Firebase?`)) {
                 return;
             }
             try {
-                await sincronizarEstadoCompletoNoFirestore(db, state, true);
+                await sincronizarEstadoCompletoNaNuvem(db, state);
                 window.fecharModalBanco();
-                mostrarToast('Dados locais enviados para o Cloud Firestore!', '☁️');
+                mostrarToast('Dados locais enviados para o Firebase!', '☁️');
             } catch (erro) {
-                tratarErroFirestore(erro, 'enviar dados locais');
+                tratarErroBanco(erro, 'enviar dados locais');
             }
         };
 
         // ============================================================================
-        // INICIALIZAÇÃO AUTOMÁTICA (CACHE LOCAL + STREAM EM TEMPO REAL DO FIRESTORE)
+        // INICIALIZAÇÃO AUTOMÁTICA (CACHE LOCAL + WEBSOCKET EM TEMPO REAL)
         // ============================================================================
         window.addEventListener('online', () => {
-            if (configEstaPronta(obterConfigFirestore())) {
-                atualizarIndicadorConexao('online');
-            }
+            conectarBanco(false);
         });
 
         window.addEventListener('offline', () => {
@@ -1470,7 +1308,7 @@ service cloud.firestore {
         (function iniciarAplicativo() {
             state = carregarCacheLocal();
             renderizarTudo();
-            conectarFirestore(false);
+            conectarBanco(false);
         })();
     </script>
 </body>
