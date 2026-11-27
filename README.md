@@ -7,7 +7,8 @@ Aplicação web estática para controle de orçamento de roupas e vestuário de 
 - **Sincronização em tempo real nativa (`onSnapshot`)**: elimina o *polling* a cada 10 segundos e evita sobrescrever o orçamento inteiro quando dois celulares editam itens ao mesmo tempo.
 - **Operações atômicas por item**: cada peça fica em um documento próprio na coleção `orcamento_itens`, enquanto as metas gerais ficam em `orcamento/config`.
 - **Cache offline automático (`persistentLocalCache`)**: continua funcionando sem internet e sincroniza automaticamente quando a conexão retorna.
-- **Backup em JSON**: botão integrado no modal de configurações para exportar uma cópia local dos dados.
+- **Sincronização inicial segura**: verifica o estado remoto (`getDoc`/`getDocs`) antes de ativar os listeners `onSnapshot`, evitando que dados locais sejam sobrescritos antes do envio inicial.
+- **Backup e Restauração em JSON**: botões integrados no modal de configurações para **Exportar Backup (JSON)**, **Importar Backup (JSON)** e **Enviar Locais p/ Nuvem**.
 
 ## Como configurar o Cloud Firestore
 

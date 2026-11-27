@@ -326,6 +326,13 @@ service cloud.firestore {
                         <button type="button" onclick="window.exportarBackupJson()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer">
                             📥 Exportar Backup (JSON)
                         </button>
+                        <button type="button" onclick="window.abrirSeletorImportacao()" class="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer">
+                            📤 Importar Backup (JSON)
+                        </button>
+                        <button type="button" onclick="window.forcarEnvioParaFirestore()" class="px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer">
+                            ☁️ Enviar Locais p/ Nuvem
+                        </button>
+                        <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" onchange="window.importarBackupJson(event)">
                     </div>
                     <div class="flex gap-2">
                         <button type="button" onclick="window.fecharModalBanco()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">Fechar</button>
@@ -348,11 +355,10 @@ service cloud.firestore {
             setDoc,
             deleteDoc,
             onSnapshot,
+            getDoc,
             getDocs,
             writeBatch,
-            serverTimestamp,
-            query,
-            orderBy
+            serverTimestamp
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ============================================================================
@@ -375,11 +381,92 @@ service cloud.firestore {
         const DOC_CONFIG = "config";
         const COL_ITENS = "orcamento_itens";
 
-        // Estrutura Padrão Inicial (Orçamento R$ 2.000,00 dividido entre as 4 áreas)
+        // Estrutura inicial pré-carregada com o backup oficial (27/11/2026)
         function criarEstadoInicial() {
             return {
                 orcamentoGeral: 2000,
+                updatedAt: 1795816117761,
+                zeradoManualmente: false,
+                categorias: [
+                    { id: 'johnson', nome: 'Johnson', emoji: '👔', cor: 'indigo', meta: 400 },
+                    { id: 'leandra', nome: 'Leandra', emoji: '👗', cor: 'rose', meta: 800 },
+                    { id: 'emanuel', nome: 'Emanuel', emoji: '👕', cor: 'emerald', meta: 500 },
+                    { id: 'outros', nome: 'Outros Gastos', emoji: '🛍️', cor: 'amber', meta: 300 }
+                ],
+                itens: [
+                    {
+                        id: 'item_1795815270444_qksq',
+                        descricao: '2 calças poliamida',
+                        valor: 134.23,
+                        categoriaId: 'johnson',
+                        comprado: true,
+                        createdAt: 1795815270444,
+                        updatedAt: 1795815272194
+                    },
+                    {
+                        id: 'item_1795815309682_jih5',
+                        descricao: '4 camisas poliamida',
+                        valor: 126.25,
+                        categoriaId: 'johnson',
+                        comprado: true,
+                        createdAt: 1795815309682,
+                        updatedAt: 1795815310642
+                    },
+                    {
+                        id: 'item_1795815347970_x0mv',
+                        descricao: 'Tenis',
+                        valor: 78.9,
+                        categoriaId: 'leandra',
+                        comprado: true,
+                        createdAt: 1795815347970,
+                        updatedAt: 1795815349161
+                    },
+                    {
+                        id: 'item_1795815473362_i2m2',
+                        descricao: 'kit 3 conjuntos fitness',
+                        valor: 115.93,
+                        categoriaId: 'leandra',
+                        comprado: true,
+                        createdAt: 1795815473362,
+                        updatedAt: 1795815474328
+                    },
+                    {
+                        id: 'item_1795815499506_rmal',
+                        descricao: 'Kit 3 meias',
+                        valor: 26.98,
+                        categoriaId: 'leandra',
+                        comprado: true,
+                        createdAt: 1795815499506,
+                        updatedAt: 1795815500320
+                    },
+                    {
+                        id: 'item_1795815587297_m6r5',
+                        descricao: '1 Tenis',
+                        valor: 91.91,
+                        categoriaId: 'johnson',
+                        comprado: true,
+                        createdAt: 1795815587297,
+                        updatedAt: 1795815588224
+                    },
+                    {
+                        id: 'item_1795815605224_gv66',
+                        descricao: '4 camisas oversized',
+                        valor: 137.89,
+                        categoriaId: 'johnson',
+                        comprado: true,
+                        createdAt: 1795815605224,
+                        updatedAt: 1795815607175
+                    }
+                ]
+            };
+        }
+
+        // Estrutura zerada (usada somente quando o usuário clica em "Zerar Orçamento")
+        function criarEstadoZerado() {
+            return {
+                orcamentoGeral: 2000,
                 updatedAt: Date.now(),
+                zeradoManualmente: true,
                 categorias: [
                     { id: 'johnson', nome: 'Johnson', emoji: '👔', cor: 'indigo', meta: 600 },
                     { id: 'leandra', nome: 'Leandra', emoji: '👗', cor: 'rose', meta: 600 },
@@ -450,8 +537,16 @@ service cloud.firestore {
             }));
         }
 
+        function converterTimestamp(valor, fallback = Date.now()) {
+            if (typeof valor === 'number' && !Number.isNaN(valor)) return valor;
+            if (valor && typeof valor.toMillis === 'function') return valor.toMillis();
+            if (valor && typeof valor.seconds === 'number') return valor.seconds * 1000;
+            const parsed = Number(valor);
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+        }
+
         function normalizarItem(item, fallbackOrder = 0) {
-            const createdAt = Number(item.createdAt) || (Date.now() + fallbackOrder);
+            const createdAt = converterTimestamp(item.createdAt, Date.now() + fallbackOrder);
             return {
                 id: String(item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
                 descricao: String(item.descricao || 'Peça de Vestuário'),
@@ -459,7 +554,7 @@ service cloud.firestore {
                 categoriaId: String(item.categoriaId || 'outros'),
                 comprado: Boolean(item.comprado),
                 createdAt,
-                updatedAt: Number(item.updatedAt) || createdAt
+                updatedAt: converterTimestamp(item.updatedAt, createdAt)
             };
         }
 
@@ -477,11 +572,14 @@ service cloud.firestore {
                 itensBrutos = Object.values(dados.itens).filter(Boolean);
             }
 
-            const itens = itensBrutos.map((item, idx) => normalizarItem(item, idx));
+            const itens = itensBrutos
+                .map((item, idx) => normalizarItem(item, idx))
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
             return {
                 orcamentoGeral,
-                updatedAt: Number(dados.updatedAt) || Date.now(),
+                updatedAt: converterTimestamp(dados.updatedAt, Date.now()),
+                zeradoManualmente: Boolean(dados.zeradoManualmente),
                 categorias,
                 itens
             };
@@ -500,18 +598,33 @@ service cloud.firestore {
             try {
                 const salvoV3 = localStorage.getItem(LOCAL_STORAGE_KEY);
                 if (salvoV3) {
-                    return normalizarEstado(JSON.parse(salvoV3));
+                    const normalizado = normalizarEstado(JSON.parse(salvoV3));
+                    if (normalizado.itens.length === 0 && !normalizado.zeradoManualmente) {
+                        const restaurado = criarEstadoInicial();
+                        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(restaurado));
+                        return restaurado;
+                    }
+                    return normalizado;
                 }
                 const salvoLegado = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
                 if (salvoLegado) {
                     const migrado = normalizarEstado(JSON.parse(salvoLegado));
+                    if (migrado.itens.length === 0 && !migrado.zeradoManualmente) {
+                        const restaurado = criarEstadoInicial();
+                        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(restaurado));
+                        return restaurado;
+                    }
                     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(migrado));
                     return migrado;
                 }
             } catch (e) {
                 console.warn('Erro ao ler cache local:', e);
             }
-            return criarEstadoInicial();
+            const inicial = criarEstadoInicial();
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(inicial));
+            } catch (e) {}
+            return inicial;
         }
 
         // ============================================================================
@@ -595,38 +708,65 @@ service cloud.firestore {
             }
         }
 
-        async function inicializarSeedFirestore(firestoreDb) {
-            if (isSeeding) return;
+        async function sincronizarEstadoCompletoNoFirestore(firestoreDb, estadoParaEnviar, substituirExistentes = true) {
+            if (!firestoreDb) return;
             isSeeding = true;
             try {
-                const batch = writeBatch(firestoreDb);
-                batch.set(doc(firestoreDb, COL_ORCAMENTO, DOC_CONFIG), {
-                    orcamentoGeral: Number(state.orcamentoGeral) || 2000,
-                    categorias: state.categorias,
-                    updatedAt: serverTimestamp()
+                const operacoes = [];
+                const itensNormalizados = (estadoParaEnviar.itens || []).map((item, idx) => normalizarItem(item, idx));
+
+                if (substituirExistentes) {
+                    const snapExistentes = await getDocs(collection(firestoreDb, COL_ITENS));
+                    const idsNovos = new Set(itensNormalizados.map(i => i.id));
+                    snapExistentes.forEach((docSnap) => {
+                        if (!idsNovos.has(docSnap.id)) {
+                            operacoes.push({ type: 'delete', ref: docSnap.ref });
+                        }
+                    });
+                }
+
+                operacoes.push({
+                    type: 'set',
+                    ref: doc(firestoreDb, COL_ORCAMENTO, DOC_CONFIG),
+                    data: {
+                        orcamentoGeral: Number(estadoParaEnviar.orcamentoGeral) || 2000,
+                        categorias: normalizarCategorias(estadoParaEnviar.categorias),
+                        zeradoManualmente: Boolean(estadoParaEnviar.zeradoManualmente),
+                        updatedAt: serverTimestamp()
+                    }
                 });
 
                 const baseTs = Date.now();
-                state.itens.forEach((item, idx) => {
-                    const normalizado = normalizarItem(item, idx);
-                    if (!item.createdAt) {
-                        normalizado.createdAt = baseTs + idx;
-                    }
-                    batch.set(doc(firestoreDb, COL_ITENS, normalizado.id), {
-                        id: normalizado.id,
-                        descricao: normalizado.descricao,
-                        valor: normalizado.valor,
-                        categoriaId: normalizado.categoriaId,
-                        comprado: normalizado.comprado,
-                        createdAt: normalizado.createdAt,
-                        updatedAt: normalizado.updatedAt
+                itensNormalizados.forEach((item, idx) => {
+                    const createdAt = Number(item.createdAt) || (baseTs + idx);
+                    operacoes.push({
+                        type: 'set',
+                        ref: doc(firestoreDb, COL_ITENS, item.id),
+                        data: {
+                            id: item.id,
+                            descricao: item.descricao,
+                            valor: item.valor,
+                            categoriaId: item.categoriaId,
+                            comprado: item.comprado,
+                            createdAt,
+                            updatedAt: Number(item.updatedAt) || createdAt
+                        }
                     });
                 });
 
-                await batch.commit();
-                mostrarToast('Cloud Firestore inicializado com sucesso!', '🎉');
-            } catch (erro) {
-                tratarErroFirestore(erro, 'seed inicial');
+                const CHUNK_SIZE = 400;
+                for (let i = 0; i < operacoes.length; i += CHUNK_SIZE) {
+                    const batch = writeBatch(firestoreDb);
+                    const chunk = operacoes.slice(i, i + CHUNK_SIZE);
+                    chunk.forEach((op) => {
+                        if (op.type === 'delete') {
+                            batch.delete(op.ref);
+                        } else {
+                            batch.set(op.ref, op.data);
+                        }
+                    });
+                    await batch.commit();
+                }
             } finally {
                 isSeeding = false;
             }
@@ -645,6 +785,7 @@ service cloud.firestore {
                 return false;
             }
 
+            const estadoLocal = normalizarEstado(state);
             atualizarIndicadorConexao('syncing', 'Conectando ao Firestore...');
 
             try {
@@ -665,21 +806,57 @@ service cloud.firestore {
                     db = getFirestore(app);
                 }
 
-                // 1. Listener em tempo real para Orçamento Geral e Metas (orcamento/config)
                 const configRef = doc(db, COL_ORCAMENTO, DOC_CONFIG);
+                const itensRef = collection(db, COL_ITENS);
+
+                // Sincronização inicial antes de anexar listeners para evitar race condition
+                const [configSnap, itensSnap] = await Promise.all([
+                    getDoc(configRef),
+                    getDocs(itensRef)
+                ]);
+
+                if (!configSnap.exists()) {
+                    await sincronizarEstadoCompletoNoFirestore(db, estadoLocal, false);
+                    state = estadoLocal;
+                    salvarCacheLocal();
+                    renderizarTudo();
+                    mostrarToast('Cloud Firestore inicializado com seus dados!', '🎉');
+                } else {
+                    const configRemota = configSnap.data() || {};
+                    const zeradoNaNuvem = Boolean(configRemota.zeradoManualmente);
+
+                    if (itensSnap.empty && !zeradoNaNuvem && estadoLocal.itens.length > 0) {
+                        await sincronizarEstadoCompletoNoFirestore(db, estadoLocal, false);
+                        state = estadoLocal;
+                        salvarCacheLocal();
+                        renderizarTudo();
+                        mostrarToast('Itens restaurados e sincronizados no Firestore!', '🎉');
+                    } else {
+                        const itensRemotos = [];
+                        itensSnap.forEach((docSnap) => {
+                            itensRemotos.push(normalizarItem({ id: docSnap.id, ...docSnap.data() }));
+                        });
+                        itensRemotos.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+                        state.orcamentoGeral = Number(configRemota.orcamentoGeral) > 0 ? Number(configRemota.orcamentoGeral) : 2000;
+                        state.categorias = normalizarCategorias(configRemota.categorias);
+                        state.zeradoManualmente = zeradoNaNuvem;
+                        state.itens = itensRemotos;
+                        salvarCacheLocal();
+                        renderizarTudo();
+                    }
+                }
+
+                // 1. Listener em tempo real para Orçamento Geral e Metas (orcamento/config)
                 unsubscribeConfig = onSnapshot(
                     configRef,
-                    async (snap) => {
-                        if (!snap.exists()) {
-                            if (!snap.metadata.fromCache) {
-                                await inicializarSeedFirestore(db);
-                            }
-                            return;
-                        }
+                    (snap) => {
+                        if (!snap.exists() || isSeeding) return;
 
                         const data = snap.data() || {};
                         state.orcamentoGeral = Number(data.orcamentoGeral) > 0 ? Number(data.orcamentoGeral) : 2000;
                         state.categorias = normalizarCategorias(data.categorias);
+                        state.zeradoManualmente = Boolean(data.zeradoManualmente);
                         salvarCacheLocal();
                         renderizarTudo();
 
@@ -693,21 +870,20 @@ service cloud.firestore {
                 );
 
                 // 2. Listener em tempo real para Itens individuais (orcamento_itens)
-                const itensQuery = query(collection(db, COL_ITENS), orderBy('createdAt', 'asc'));
                 unsubscribeItens = onSnapshot(
-                    itensQuery,
+                    itensRef,
                     (snapshot) => {
+                        if (isSeeding) return;
+
                         const novosItens = [];
                         snapshot.forEach((docSnap) => {
                             novosItens.push(normalizarItem({ id: docSnap.id, ...docSnap.data() }));
                         });
+                        novosItens.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-                        // Evita apagar cache local antes do seed inicial concluir
-                        if (!isSeeding) {
-                            state.itens = novosItens;
-                            salvarCacheLocal();
-                            renderizarTudo();
-                        }
+                        state.itens = novosItens;
+                        salvarCacheLocal();
+                        renderizarTudo();
 
                         if (snapshot.metadata.fromCache && !navigator.onLine) {
                             atualizarIndicadorConexao('offline', 'Offline (Cache Local)');
@@ -718,6 +894,7 @@ service cloud.firestore {
                     (erro) => tratarErroFirestore(erro, 'itens')
                 );
 
+                atualizarIndicadorConexao('online');
                 if (mostrarToastConexao) {
                     mostrarToast(`Conectado ao Cloud Firestore (${cfg.projectId})!`, '☁️');
                 }
@@ -903,6 +1080,8 @@ service cloud.firestore {
         // PERSISTÊNCIA ATÔMICA POR DOCUMENTO NO CLOUD FIRESTORE
         // ============================================================================
         async function salvarItemNoBanco(item) {
+            const estavaZerado = Boolean(state.zeradoManualmente);
+            state.zeradoManualmente = false;
             state.itens.push(item);
             salvarCacheLocal();
             renderizarTudo();
@@ -917,6 +1096,12 @@ service cloud.firestore {
                     ...item,
                     serverUpdatedAt: serverTimestamp()
                 });
+                if (estavaZerado) {
+                    await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                        zeradoManualmente: false,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                }
                 mostrarToast('Item salvo no Firestore!', '☁️');
             } catch (erro) {
                 tratarErroFirestore(erro, 'adicionar item');
@@ -1020,6 +1205,9 @@ service cloud.firestore {
 
         window.excluirItem = async function(itemId) {
             state.itens = state.itens.filter(i => i.id !== itemId);
+            if (state.itens.length === 0) {
+                state.zeradoManualmente = true;
+            }
             salvarCacheLocal();
             renderizarTudo();
             mostrarToast('Item removido do orçamento.', '🗑️');
@@ -1027,6 +1215,12 @@ service cloud.firestore {
             if (!db) return;
             try {
                 await deleteDoc(doc(db, COL_ITENS, itemId));
+                if (state.itens.length === 0) {
+                    await setDoc(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
+                        zeradoManualmente: true,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                }
             } catch (erro) {
                 tratarErroFirestore(erro, 'excluir item');
             }
@@ -1162,7 +1356,7 @@ service cloud.firestore {
                 return;
             }
 
-            state = criarEstadoInicial();
+            state = criarEstadoZerado();
             salvarCacheLocal();
             renderizarTudo();
             window.fecharModalBanco();
@@ -1173,15 +1367,7 @@ service cloud.firestore {
             }
 
             try {
-                const snap = await getDocs(collection(db, COL_ITENS));
-                const batch = writeBatch(db);
-                snap.forEach((docSnap) => batch.delete(docSnap.ref));
-                batch.set(doc(db, COL_ORCAMENTO, DOC_CONFIG), {
-                    orcamentoGeral: state.orcamentoGeral,
-                    categorias: state.categorias,
-                    updatedAt: serverTimestamp()
-                });
-                await batch.commit();
+                await sincronizarEstadoCompletoNoFirestore(db, state, true);
                 mostrarToast('Orçamento zerado no Firestore!', '🗑️');
             } catch (erro) {
                 tratarErroFirestore(erro, 'restaurar padrão');
@@ -1201,6 +1387,69 @@ service cloud.firestore {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
             mostrarToast('Backup JSON exportado!', '📥');
+        };
+
+        window.abrirSeletorImportacao = function() {
+            const input = document.getElementById('input-import-json');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        };
+
+        window.importarBackupJson = async function(event) {
+            const arquivo = event.target?.files?.[0];
+            if (!arquivo) return;
+
+            try {
+                const texto = await arquivo.text();
+                const jsonLido = JSON.parse(texto);
+                if (!jsonLido || typeof jsonLido !== 'object' || (!Array.isArray(jsonLido.itens) && !Array.isArray(jsonLido.categorias))) {
+                    mostrarToast('Arquivo JSON inválido para backup do orçamento.', '⚠️');
+                    return;
+                }
+
+                const novoEstado = normalizarEstado(jsonLido);
+                novoEstado.zeradoManualmente = novoEstado.itens.length === 0;
+
+                if (!confirm(`Importar ${novoEstado.itens.length} item(ns) e metas de "${arquivo.name}"? Isso substituirá os dados atuais.`)) {
+                    return;
+                }
+
+                state = novoEstado;
+                salvarCacheLocal();
+                renderizarTudo();
+                window.fecharModalBanco();
+
+                if (db) {
+                    await sincronizarEstadoCompletoNoFirestore(db, state, true);
+                    mostrarToast(`Backup importado (${state.itens.length} itens) e enviado ao Firestore!`, '☁️');
+                } else {
+                    mostrarToast(`Backup importado localmente (${state.itens.length} itens)!`, '📤');
+                }
+            } catch (erro) {
+                console.error('Erro ao importar backup JSON:', erro);
+                mostrarToast('Não foi possível ler o arquivo JSON.', '⚠️');
+            } finally {
+                if (event.target) event.target.value = '';
+            }
+        };
+
+        window.forcarEnvioParaFirestore = async function() {
+            if (!db) {
+                mostrarToast('Configure sua API Key e clique em "Salvar e Conectar" primeiro.', '⚙️');
+                return;
+            }
+            if (!confirm(`Enviar os ${state.itens.length} item(ns) e metas atuais deste navegador para o Cloud Firestore?`)) {
+                return;
+            }
+            try {
+                await sincronizarEstadoCompletoNoFirestore(db, state, true);
+                window.fecharModalBanco();
+                mostrarToast('Dados locais enviados para o Cloud Firestore!', '☁️');
+            } catch (erro) {
+                tratarErroFirestore(erro, 'enviar dados locais');
+            }
         };
 
         // ============================================================================
